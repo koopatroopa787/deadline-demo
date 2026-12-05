@@ -1,7 +1,7 @@
 """Support ticket summariser: turns a raw customer ticket into a one-line summary."""
 import os
 
-MODEL = "gpt-5"
+MODEL = "gpt-6.2-sol"
 
 
 def build_prompt(ticket: str) -> str:
