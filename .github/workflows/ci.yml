@@ -13,5 +13,9 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - run: pytest -q
+      - run: pytest -q --junitxml=test-report.xml
+      - uses: actions/upload-artifact@v3
+        with:
+          name: test-report
+          path: test-report.xml
       - uses: koopatroopa787/deadline-check@v1
