@@ -1,0 +1,3 @@
+fallback_model: "o3"
+cheap_model: "gpt-5-mini"
+future_model: "gpt-5.1"
