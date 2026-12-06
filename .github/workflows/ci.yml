@@ -20,4 +20,27 @@ jobs:
         with:
           name: test-report
           path: test-report.xml
-      - uses: koopatroopa787/deadline-check@v1
+      - name: Specfaro deadline scan (changed files)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            git diff --name-only --diff-filter=AMR "$BASE" HEAD > /tmp/changed.txt
+          else
+            git ls-files > /tmp/changed.txt
+          fi
+          node -e '
+            const fs = require("fs");
+            const files = fs.readFileSync("/tmp/changed.txt", "utf8").split("\n").filter(Boolean)
+              .filter(p => fs.statSync(p, { throwIfNoEntry: false })?.isFile() && fs.statSync(p).size <= 1e6)
+              .map(path => ({ path, text: fs.readFileSync(path, "utf8") }));
+            fs.writeFileSync("/tmp/specfaro.json", JSON.stringify({ files }));
+            console.log(`${files.length} changed file(s)`);'
+          curl -sS --fail-with-body --max-time 60 -H "Content-Type: application/json" \
+            --data-binary @/tmp/specfaro.json https://dotte.duckdns.org/api/scan -o /tmp/specfaro-out.json
+          node -e '
+            const { hits = [] } = require("/tmp/specfaro-out.json");
+            for (const h of hits) console.log(`::${h.tier === "breaks" ? "error" : h.tier === "listed" ? "notice" : "warning"} file=${h.path},line=${h.line}::${h.message}`);
+            const n = hits.filter(h => h.tier === "breaks").length;
+            console.log(`${hits.length} finding(s), ${n} breaking`);
+            process.exit(n ? 1 : 0);'
